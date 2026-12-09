@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { syncYoshinoya } from '@/lib/sync'
+import { syncAllBrands } from '@/lib/sync'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -19,16 +19,16 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const result = await syncYoshinoya({ signal: request.signal })
+    const results = await syncAllBrands({ signal: request.signal })
 
     return NextResponse.json({
       syncedAt: new Date().toISOString(),
-      results: [result],
+      results,
     })
   } catch (error) {
-    console.error('Failed to sync Yoshinoya items:', error)
+    console.error('Failed to sync brand items:', error)
     return NextResponse.json(
-      { error: 'Failed to sync Yoshinoya items' },
+      { error: 'Failed to sync brand items' },
       { status: 500 }
     )
   }
