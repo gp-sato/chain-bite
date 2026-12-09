@@ -14,6 +14,7 @@ export interface ItemListItem {
   imageUrl: string | null
   description: string | null
   types: string[]
+  price: string | null
   startsAt: string | null
   endsAt: string | null
   publishedAt: string | null

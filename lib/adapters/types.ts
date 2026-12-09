@@ -6,6 +6,7 @@ export interface RawItem {
   url: string
   imageUrl?: string | null
   description?: string | null
+  price?: string | null
   publishedAt?: Date | null
   startsAt?: Date | null
   endsAt?: Date | null
