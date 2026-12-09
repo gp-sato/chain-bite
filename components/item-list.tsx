@@ -34,18 +34,26 @@ const fetcher = async (url: string): Promise<ItemListItem[]> => {
   return response.json() as Promise<ItemListItem[]>
 }
 
-function formatDate(dateInput: string | null | undefined) {
-  if (!dateInput) return '公開日不明'
-
+function formatItemDate(item: ItemListItem) {
+  const dateInput = item.startsAt ?? item.publishedAt ?? item.createdAt
+  const dateLabel = item.startsAt
+    ? item.types.includes('NEW_ITEM')
+      ? '発売日'
+      : '開始日'
+    : item.publishedAt
+      ? '公開日'
+      : '初回取得日'
   const date = new Date(dateInput)
-  if (Number.isNaN(date.getTime())) return '公開日不明'
+  if (Number.isNaN(date.getTime())) return `${dateLabel}不明`
 
-  return new Intl.DateTimeFormat('ja-JP', {
+  const formattedDate = new Intl.DateTimeFormat('ja-JP', {
     timeZone: 'Asia/Tokyo',
     year: 'numeric',
     month: 'short',
     day: 'numeric',
   }).format(date)
+
+  return `${dateLabel} ${formattedDate}`
 }
 
 function typeLabel(type: string) {
@@ -321,7 +329,7 @@ function ItemListContent() {
                     ))}
                     <div className="flex items-center gap-3 ml-auto shrink-0">
                       <time className="text-xs sm:text-sm text-foreground/40 font-medium">
-                        {formatDate(item.publishedAt)}
+                        {formatItemDate(item)}
                       </time>
                       <button
                         type="button"
@@ -363,6 +371,12 @@ function ItemListContent() {
                       {item.title}
                     </h3>
                   </a>
+
+                  {item.price && (
+                    <p className="mt-2 text-sm sm:text-base font-semibold text-foreground/75">
+                      {item.price}
+                    </p>
+                  )}
 
                   {item.description && (
                     <p className="text-xs sm:text-sm text-foreground/60 line-clamp-3 mt-2 break-words [overflow-wrap:anywhere]">

@@ -91,11 +91,11 @@
 - [ ] `npm run build` または `tsx prisma/seed.ts` でマスタデータ（4社）が正常に投入できることを確認する。
 
 #### Step 2: ブランド別クローラーアダプターの実装 (`lib/adapters/`)
-- [ ] **マクドナルド** (`lib/adapters/mcdonalds.ts`): 公式サイトのニュース・キャンペーン一覧の HTML 構造を調査し、Cheerio を用いてタイトル・URL・画像URL・公開日を抽出する。
-- [ ] **吉野家** (`lib/adapters/yoshinoya.ts`): 新着・お知らせ一覧からの抽出。
-- [ ] **セブン-イレブン** (`lib/adapters/seven-eleven.ts`): 新商品・地域別フェアページからの抽出。
-- [ ] **丸亀製麺** (`lib/adapters/marugame.ts`): 期間限定うどん・フェア一覧からの抽出。
-- [ ] 各アダプターに 5〜8 秒のタイムアウト処理（AbortController）を組み込む。
+- [x] **マクドナルド** (`lib/adapters/mcdonalds.ts`): 公式の[キャンペーン一覧](https://www.mcdonalds.co.jp/campaign/)から「キャンペーン」欄を取得する。商品など他の欄は対象にせず、タイトル・掲載先URL・画像URLを抽出する。
+- [x] **吉野家** (`lib/adapters/yoshinoya.ts`): 公式RSSからの抽出。
+- [x] **セブン-イレブン** (`lib/adapters/seven-eleven.ts`): 東海の[今週](https://www.sej.co.jp/products/a/thisweek/)・[来週](https://www.sej.co.jp/products/a/nextweek/)の商品一覧から、コラボ・季節・東海の一部地域限定・プレミアム・特徴的な商品だけを選ぶ。[公式ニュースリリース](https://www.sej.co.jp/company/news_release/news/)と[セール・キャンペーン](https://www.sej.co.jp/cmp.html)から食品・飲料のフェア、お得情報を企画単位で取得する。同一商品の週またぎやニュースとキャンペーンページの重複をまとめ、フェアに含まれる個別商品を重ねて掲載しない。過去の通常商品レコードは削除せず、一覧表示から除外する。
+- [x] **丸亀製麺** (`lib/adapters/marugame.ts`): [トップページ](https://jp.marugame.com/)の「おすすめ・限定メニュー」欄を取得する。
+- [x] 各アダプターに 5〜8 秒のタイムアウト処理（AbortController）を組み込む。
 
 #### Step 3: ルールベース判定パイプラインの実装
 - [ ] タイトルや本文の文字列からタグ（`"NEW_ITEM"`, `"LIMITED_TIME"`, `"CAMPAIGN"`, `"DISCOUNT"` 等）を自動判定する正規化ユーティリティを作成する。

@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 import type { RawItem } from './adapters/types'
 
@@ -36,7 +36,7 @@ export const itemListSelect = {
 
 export type ItemListRecord = Prisma.ItemGetPayload<{
   select: typeof itemListSelect
-}>
+}> & { price: string | null }
 
 /**
  * 同じ同期実行内の重複と、空のレコードを保存前に除外します。
@@ -74,36 +74,70 @@ export async function getItemsFromDb(
   } = options
 
   const trimmedQuery = query?.trim()
-  const where: Prisma.ItemWhereInput = {}
+  const conditions: Prisma.Sql[] = []
 
   if (brandSlug && brandSlug !== 'all') {
-    where.brand = { is: { slug: brandSlug } }
+    conditions.push(Prisma.sql`b."slug" = ${brandSlug}`)
   } else if (genre && genre !== 'all') {
-    where.brand = { is: { genre } }
+    conditions.push(Prisma.sql`b."genre" = ${genre}`)
   }
 
+  // 既存の全件取り込み済み商品は保持し、表示だけ新しい採用基準に合わせます。
+  conditions.push(Prisma.sql`(
+    b."slug" <> 'seven-eleven'
+    OR i."rawPayload"->>'sourceType' IN ('news-release', 'campaign-page')
+    OR COALESCE(i."rawPayload"->'selectionReasons', '[]'::jsonb) <> '[]'::jsonb
+  )`)
+
   if (type && type !== 'all') {
-    where.types = { has: type }
+    conditions.push(Prisma.sql`${type} = ANY(i."types")`)
   }
 
   if (trimmedQuery) {
-    where.OR = [
-      { title: { contains: trimmedQuery, mode: 'insensitive' } },
-      { description: { contains: trimmedQuery, mode: 'insensitive' } },
-    ]
+    conditions.push(Prisma.sql`(
+      STRPOS(LOWER(i."title"), LOWER(${trimmedQuery})) > 0
+      OR STRPOS(LOWER(COALESCE(i."description", '')), LOWER(${trimmedQuery})) > 0
+    )`)
   }
 
-  return prisma.item.findMany({
-    where,
-    select: itemListSelect,
-    orderBy: [
-      { publishedAt: 'desc' },
-      { createdAt: 'desc' },
-      { id: 'desc' },
-    ],
-    skip: Math.max(0, skip),
-    take: Math.max(1, Math.min(100, take)),
-  })
+  const whereClause = conditions.length
+    ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
+    : Prisma.empty
+  const normalizedSkip = Math.max(0, skip)
+  const normalizedTake = Math.max(1, Math.min(100, take))
+
+  // 公開日が不明な記事は、初回取得日時を並び順の基準にします。
+  return prisma.$queryRaw<ItemListRecord[]>(Prisma.sql`
+    SELECT
+      i."id",
+      i."title",
+      i."url",
+      i."imageUrl",
+      i."description",
+      i."types",
+      i."startsAt",
+      i."endsAt",
+      i."publishedAt",
+      i."rawPayload"->>'price' AS "price",
+      i."createdAt",
+      i."updatedAt",
+      jsonb_build_object(
+        'id', b."id",
+        'name', b."name",
+        'slug', b."slug",
+        'genre', b."genre",
+        'logoUrl', b."logoUrl"
+      ) AS "brand"
+    FROM "Item" AS i
+    INNER JOIN "Brand" AS b ON b."id" = i."brandId"
+    ${whereClause}
+    ORDER BY
+      COALESCE(i."publishedAt", i."createdAt") DESC,
+      i."createdAt" DESC,
+      i."id" DESC
+    LIMIT ${normalizedTake}
+    OFFSET ${normalizedSkip}
+  `)
 }
 
 export interface UpsertItemsResult {
@@ -113,6 +147,11 @@ export interface UpsertItemsResult {
 }
 
 function toItemData(rawItem: RawItem) {
+  const rawPayload =
+    rawItem.price === undefined
+      ? rawItem.rawPayload
+      : { ...(rawItem.rawPayload ?? {}), price: rawItem.price }
+
   return {
     title: rawItem.title,
     url: rawItem.url,
@@ -122,9 +161,9 @@ function toItemData(rawItem: RawItem) {
     startsAt: rawItem.startsAt ?? null,
     endsAt: rawItem.endsAt ?? null,
     publishedAt: rawItem.publishedAt ?? null,
-    ...(rawItem.rawPayload === undefined
+    ...(rawPayload === undefined
       ? {}
-      : { rawPayload: rawItem.rawPayload as Prisma.InputJsonValue }),
+      : { rawPayload: rawPayload as Prisma.InputJsonValue }),
   }
 }
 
